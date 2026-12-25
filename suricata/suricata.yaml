@@ -1,0 +1,63 @@
+%YAML 1.1
+---
+# Minimal Suricata 7 configuration focused on HTTP inspection and EVE JSON alerts.
+
+vars:
+  address-groups:
+    HOME_NET: "[10.0.0.0/8,172.16.0.0/12,192.168.0.0/16]"
+    EXTERNAL_NET: "any"
+  port-groups:
+    HTTP_PORTS: "8080"
+
+default-log-dir: /var/log/suricata/
+
+default-rule-path: /etc/suricata/rules
+rule-files:
+  - local.rules
+
+classification-file: /etc/suricata/classification.config
+reference-config-file: /etc/suricata/reference.config
+
+outputs:
+  - fast:
+      enabled: no
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      types:
+        - alert:
+            payload: no
+            payload-printable: yes
+            packet: no
+            metadata: yes
+            http-body: no
+            http-body-printable: no
+        - http:
+            extended: yes
+
+app-layer:
+  protocols:
+    http:
+      enabled: yes
+      libhtp:
+        default-config:
+          personality: IDS
+          request-body-limit: 100kb
+          response-body-limit: 100kb
+
+stream:
+  memcap: 64mb
+  # Disable checksum validation because Docker veth interfaces use checksum offloading
+  checksum-validation: no
+  inline: auto
+  reassembly:
+    memcap: 128mb
+    depth: 1mb
+
+af-packet:
+  - interface: default
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+    checksum-checks: no

@@ -1,0 +1,13 @@
+# Custom Suricata IDS rules for HTTP attack detection testbed (SIDs 1000001-1000004)
+
+# SID 1000001: Simulated SQL Injection in HTTP URI (UNION SELECT or ' OR 1=1)
+alert http any any -> any $HTTP_PORTS (msg:"LOCAL SQL Injection Attempt in URI"; flow:established,to_server; http.uri.raw; pcre:"/(\bunion(\s|\+|%20)+select\b|('|%27)(\s|\+|%20)*(or|and)(\s|\+|%20)+1(\s|\+|%20)*(=|%3d)(\s|\+|%20)*1)/i"; classtype:web-application-attack; sid:1000001; rev:2;)
+
+# SID 1000002: Simulated Cross-Site Scripting (XSS) in HTTP URI
+alert http any any -> any $HTTP_PORTS (msg:"LOCAL XSS Attempt in URI"; flow:established,to_server; http.uri; content:"script"; nocase; pcre:"/(<|%3c)script(>|%3e)/i"; classtype:web-application-attack; sid:1000002; rev:1;)
+
+# SID 1000003: Simulated Path Traversal in raw HTTP URI (http.uri.raw preserves '../' before normalization)
+alert http any any -> any $HTTP_PORTS (msg:"LOCAL Path Traversal Attempt in URI"; flow:established,to_server; http.uri.raw; pcre:"/(\.\.\/|\.\.%2f|\/etc\/passwd)/i"; classtype:web-application-attack; sid:1000003; rev:1;)
+
+# SID 1000004: Suspicious automated scanner User-Agent
+alert http any any -> any $HTTP_PORTS (msg:"LOCAL Suspicious Scanner User-Agent"; flow:established,to_server; http.user_agent; pcre:"/(sqlmap|nikto)/i"; classtype:web-application-attack; sid:1000004; rev:1;)

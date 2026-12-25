@@ -1,0 +1,73 @@
+services:
+  target:
+    build:
+      context: ./target
+    container_name: ids-target
+    networks:
+      - ids_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  suricata:
+    image: jasonish/suricata:7.0
+    container_name: ids-suricata
+    # Share the target network namespace so Suricata sniffs its interface directly
+    network_mode: "service:target"
+    depends_on:
+      target:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_NICE
+    volumes:
+      - ./suricata/suricata.yaml:/etc/suricata/suricata.yaml:ro
+      - ./suricata/rules/local.rules:/etc/suricata/rules/local.rules:ro
+      - ./logs:/var/log/suricata
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        IFACE=$$(ls /sys/class/net | grep -v '^lo$$' | head -n 1)
+        IFACE=$${IFACE:-eth0}
+        echo "Starting Suricata IDS on interface: $$IFACE"
+        rm -f /var/run/suricata.pid
+        exec suricata -c /etc/suricata/suricata.yaml -i "$$IFACE" -v
+
+  traffic-gen:
+    build:
+      context: ./scripts
+    container_name: ids-traffic-gen
+    networks:
+      - ids_net
+    depends_on:
+      target:
+        condition: service_healthy
+      suricata:
+        condition: service_started
+    working_dir: /app
+    volumes:
+      - ./tests:/app/tests
+      - ./scripts:/app/scripts
+      - ./logs:/var/log/suricata:ro
+      - ./reports:/app/reports
+    environment:
+      - TARGET_URL=http://target:8080
+      - EVE_LOG_PATH=/var/log/suricata/eve.json
+      - REPORTS_DIR=/app/reports
+    command: ["tail", "-f", "/dev/null"]
+
+networks:
+  ids_net:
+    driver: bridge
+    # Isolated internal network with no external internet exposure
+    internal: true
