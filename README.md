@@ -72,3 +72,4 @@ Minimal, reproducible Docker testbed for network intrusion detection evaluation 
   ```bash
   docker compose exec suricata suricata -T -c /etc/suricata/suricata.yaml
   ```
+  ![Alerts by Signature](reports/alerts_by_signature.png) и ![Alerts Timeline](reports/alerts_timeline.png)
